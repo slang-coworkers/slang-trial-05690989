@@ -495,6 +495,17 @@ struct IRSizeAndAlignmentDecoration : IRDecoration
 };
 
 FIDDLE()
+struct IRPhysicalTypeDecoration : IRDecoration
+{
+    FIDDLE(leafInst())
+
+    IRTypeLayoutRuleName getLayoutName()
+    {
+        return IRTypeLayoutRuleName(cast<IRIntLit>(getLayoutNameOperand())->getValue());
+    }
+};
+
+FIDDLE()
 struct IROffsetDecoration : IRDecoration
 {
     FIDDLE(leafInst())
@@ -4622,9 +4633,12 @@ $(type_info.return_type) $(type_info.method_name)(
     IRVarLayout* getVarLayout(List<IRInst*> const& operands);
     IREntryPointLayout* getEntryPointLayout(IRVarLayout* paramsLayout, IRVarLayout* resultLayout);
 
-    void addPhysicalTypeDecoration(IRInst* value)
+    void addPhysicalTypeDecoration(IRInst* value, IRTypeLayoutRuleName layoutName)
     {
-        addDecoration(value, kIROp_PhysicalTypeDecoration);
+        addDecoration(
+            value,
+            kIROp_PhysicalTypeDecoration,
+            getIntValue(getIntType(), (IRIntegerValue)layoutName));
     }
 
     void addAlignedAddressDecoration(IRInst* value, IRInst* alignment)
