@@ -2300,13 +2300,20 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
                             if (!alignDecor)
                                 break;
                             auto valueType = ptrType->getValueType();
-                            auto layout = valueType->findDecoration<IRSizeAndAlignmentDecoration>();
-                            if (!layout)
+                            if (!valueType->findDecoration<IRSizeAndAlignmentDecoration>())
                                 break;
+                            auto layoutRules =
+                                IRTypeLayoutRules::get(getStorageLayoutRuleName(valueType));
                             auto alignment = getIntVal(alignDecor->getAlignment());
                             if (inst->getOp() == kIROp_GetElementPtr)
                             {
-                                if (alignment >= layout->getAlignment())
+                                IRSizeAndAlignment layout;
+                                if (SLANG_SUCCEEDED(getSizeAndAlignment(
+                                        m_sharedContext->m_targetRequest,
+                                        layoutRules,
+                                        valueType,
+                                        &layout)) &&
+                                    alignment >= layout.alignment)
                                 {
                                     IRBuilder builder(inst);
                                     builder.addAlignedAddressDecoration(
@@ -2316,7 +2323,6 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
                             }
                             else
                             {
-                                IRTypeLayoutRuleName layoutRuleName = layout->getLayoutName();
                                 auto field = findStructField(
                                     valueType,
                                     (IRStructKey*)as<IRFieldAddress>(inst)->getField());
@@ -2325,7 +2331,7 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
                                 IRIntegerValue offset = 0;
                                 if (getOffset(
                                         m_sharedContext->m_targetRequest,
-                                        IRTypeLayoutRules::get(layoutRuleName),
+                                        layoutRules,
                                         field,
                                         &offset) != SLANG_OK)
                                     break;

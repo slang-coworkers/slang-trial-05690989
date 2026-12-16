@@ -2201,22 +2201,11 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
                         IRSizeAndAlignment sizeAndAlignment;
                         uint32_t stride;
 
-                        if (auto layout = valueType->findDecoration<IRSizeAndAlignmentDecoration>())
-                        {
-                            auto rule = IRTypeLayoutRules::get(layout->getLayoutName());
-                            getSizeAndAlignment(
-                                m_targetRequest,
-                                rule,
-                                valueType,
-                                &sizeAndAlignment);
-                        }
-                        else
-                        {
-                            getNaturalSizeAndAlignment(
-                                m_targetRequest,
-                                valueType,
-                                &sizeAndAlignment);
-                        }
+                        getSizeAndAlignment(
+                            m_targetRequest,
+                            IRTypeLayoutRules::get(getStorageLayoutRuleName(valueType)),
+                            valueType,
+                            &sizeAndAlignment);
                         uint64_t valueSize = sizeAndAlignment.size;
 
                         // Any unsized data type (e.g. struct or array) will have size of
@@ -6387,12 +6376,7 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
          * assigned the same Offset.
          *
          *****/
-        auto layout = structType->findDecoration<IRSizeAndAlignmentDecoration>();
-        IRTypeLayoutRuleName layoutRuleName = IRTypeLayoutRuleName::Natural;
-        if (layout)
-        {
-            layoutRuleName = layout->getLayoutName();
-        }
+        IRTypeLayoutRuleName layoutRuleName = getStorageLayoutRuleName(structType);
         int32_t id = 0;
         bool isPhysicalType = isPhysicalCompositeType(structType);
         for (auto field : structType->getFields())
@@ -8348,11 +8332,8 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
         // stride, which is not expressible in spirv_asm blocks
         auto arrayType = cast<IRArrayTypeBase>(bufType->getFields().getFirst()->getFieldType());
 
-        // The element type should have a `SizeAndAlignment` decoration created during lowering.
-        auto sizeDecor =
-            arrayType->getElementType()->findDecoration<IRSizeAndAlignmentDecoration>();
-        SLANG_ASSERT(sizeDecor);
-        const auto stride = align(sizeDecor->getSize(), (int)sizeDecor->getAlignment());
+        SLANG_ASSERT(arrayType->getArrayStride());
+        const auto stride = getIntVal(arrayType->getArrayStride());
 
         auto strideOperand = emitIntConstant(stride, builder.getUIntType());
         auto result =
