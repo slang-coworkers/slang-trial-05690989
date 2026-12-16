@@ -10051,6 +10051,15 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
         return type;
     }
 
+    // Debug info describes a physical type with the layout of its data in memory, and other
+    // types with the natural layout.
+    IRTypeLayoutRules* getDebugTypeLayoutRules(IRType* type)
+    {
+        if (type->findDecoration<IRPhysicalTypeDecoration>())
+            return IRTypeLayoutRules::get(getStorageLayoutRuleName(type));
+        return IRTypeLayoutRules::getNatural();
+    }
+
     SpvInst* emitDebugTypeImpl(IRType* type, bool isTypeInBuffer)
     {
         auto scope = findDebugScope(type);
@@ -10097,18 +10106,19 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
                 name = builder.getStringValue(
                     (String("unnamed_type_") + String(uid)).getUnownedSlice());
             }
+            auto layoutRules = getDebugTypeLayoutRules(type);
             IRSizeAndAlignment structSizeAlignment;
-            getNaturalSizeAndAlignment(m_targetRequest, type, &structSizeAlignment);
+            getSizeAndAlignment(m_targetRequest, layoutRules, type, &structSizeAlignment);
 
             List<SpvInst*> members;
             for (auto field : structType->getFields())
             {
                 IRIntegerValue offset = 0;
                 IRSizeAndAlignment sizeAlignment;
-                getNaturalOffset(m_targetRequest, field, &offset);
+                getOffset(m_targetRequest, layoutRules, field, &offset);
 
                 auto fieldType = field->getFieldType();
-                getNaturalSizeAndAlignment(m_targetRequest, fieldType, &sizeAlignment);
+                getSizeAndAlignment(m_targetRequest, layoutRules, fieldType, &sizeAlignment);
                 IRIntegerValue size = sizeAlignment.size;
                 SLANG_ASSERT(size == IRSizeAndAlignment::kIndeterminateSize || size >= 0);
                 if (size == IRSizeAndAlignment::kIndeterminateSize)
@@ -10428,7 +10438,11 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
                     (String("unnamed_forward_type_") + String(uid)).getUnownedSlice());
             }
             IRSizeAndAlignment structSizeAlignment;
-            getNaturalSizeAndAlignment(m_targetRequest, type, &structSizeAlignment);
+            getSizeAndAlignment(
+                m_targetRequest,
+                getDebugTypeLayoutRules(type),
+                type,
+                &structSizeAlignment);
 
             ensureExtensionDeclaration(UnownedStringSlice("SPV_KHR_relaxed_extended_instruction"));
             return emitOpDebugForwardRefsComposite(
