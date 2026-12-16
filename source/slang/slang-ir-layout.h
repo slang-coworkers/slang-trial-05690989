@@ -92,6 +92,15 @@ public:
     static IRTypeLayoutRules* get(IRTypeLayoutRuleName name);
 };
 
+/// Return the layout rules that the data of `type` is laid out with in memory.
+///
+/// A type can have `[SizeAndAlignment]` decorations for more than one layout rule,
+/// because each layout query caches its result on the type. A physical type records
+/// the rules it was created for, so the result for it does not depend on which layout
+/// queries ran before.
+///
+IRTypeLayoutRuleName getStorageLayoutRuleName(IRType* type);
+
 Result getOffset(
     TargetRequest* targetReq,
     IRTypeLayoutRules* rules,

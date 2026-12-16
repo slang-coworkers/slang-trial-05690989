@@ -484,6 +484,15 @@ IRSizeAndAlignmentDecoration* findSizeAndAlignmentDecorationForLayout(
     return nullptr;
 }
 
+IRTypeLayoutRuleName getStorageLayoutRuleName(IRType* type)
+{
+    if (auto physicalTypeDecor = type->findDecoration<IRPhysicalTypeDecoration>())
+        return physicalTypeDecor->getLayoutName();
+    if (auto layoutDecor = type->findDecoration<IRSizeAndAlignmentDecoration>())
+        return layoutDecor->getLayoutName();
+    return IRTypeLayoutRuleName::Natural;
+}
+
 Result getSizeAndAlignment(
     TargetRequest* targetReq,
     IRTypeLayoutRules* rules,

@@ -1657,8 +1657,9 @@ local insts = {
 			},
 			{
 				PhysicalType = {
+					-- A `[PhysicalType(l)]` decoration marks a type created to hold data laid out under layout rules `l`.
 					struct_name = "PhysicalTypeDecoration",
-					min_operands = 1,
+					operands = { { "layoutNameOperand" } },
 				},
 			},
 			{

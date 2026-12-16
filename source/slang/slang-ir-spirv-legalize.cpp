@@ -138,7 +138,7 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
             inst->getElementType(),
             builder.getIntValue(builder.getIntType(), elementSize.getStride()));
         const auto structType = builder.createStructType();
-        builder.addPhysicalTypeDecoration(structType);
+        builder.addPhysicalTypeDecoration(structType, layoutRules->ruleName);
         const auto arrayKey = builder.createStructKey();
         builder.createStructField(structType, arrayKey, arrayType);
         IRSizeAndAlignment structSize;
@@ -214,7 +214,6 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
         IRBuilder builder(cbParamInst);
         builder.setInsertBefore(cbParamInst);
         auto structType = builder.createStructType();
-        builder.addPhysicalTypeDecoration(structType);
         addToWorkList(structType);
         StringBuilder sb;
         sb << "cbuffer_";
@@ -229,6 +228,7 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
         auto rules = getTypeLayoutRuleForBuffer(
             m_sharedContext->m_targetProgram,
             cbParamInst->getDataType());
+        builder.addPhysicalTypeDecoration(structType, rules->ruleName);
         IRSizeAndAlignment sizeAlignment;
         getSizeAndAlignment(m_sharedContext->m_targetRequest, rules, structType, &sizeAlignment);
         traverseUses(
@@ -2300,13 +2300,20 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
                             if (!alignDecor)
                                 break;
                             auto valueType = ptrType->getValueType();
-                            auto layout = valueType->findDecoration<IRSizeAndAlignmentDecoration>();
-                            if (!layout)
+                            if (!valueType->findDecoration<IRSizeAndAlignmentDecoration>())
                                 break;
+                            auto layoutRules =
+                                IRTypeLayoutRules::get(getStorageLayoutRuleName(valueType));
                             auto alignment = getIntVal(alignDecor->getAlignment());
                             if (inst->getOp() == kIROp_GetElementPtr)
                             {
-                                if (alignment >= layout->getAlignment())
+                                IRSizeAndAlignment layout;
+                                if (SLANG_SUCCEEDED(getSizeAndAlignment(
+                                        m_sharedContext->m_targetRequest,
+                                        layoutRules,
+                                        valueType,
+                                        &layout)) &&
+                                    alignment >= layout.alignment)
                                 {
                                     IRBuilder builder(inst);
                                     builder.addAlignedAddressDecoration(
@@ -2316,7 +2323,6 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
                             }
                             else
                             {
-                                IRTypeLayoutRuleName layoutRuleName = layout->getLayoutName();
                                 auto field = findStructField(
                                     valueType,
                                     (IRStructKey*)as<IRFieldAddress>(inst)->getField());
@@ -2325,7 +2331,7 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
                                 IRIntegerValue offset = 0;
                                 if (getOffset(
                                         m_sharedContext->m_targetRequest,
-                                        IRTypeLayoutRules::get(layoutRuleName),
+                                        layoutRules,
                                         field,
                                         &offset) != SLANG_OK)
                                     break;
